@@ -1,5 +1,4 @@
 # test_pickledb.py
-import os
 import json
 import asyncio
 from pathlib import Path
@@ -244,21 +243,48 @@ def test_load_on_empty_file_returns_empty_db(tmp_path):
     assert db.all() == []
 
 
-def test_save_uses_temp_file_and_is_atomic(tmp_path):
+@pytest.mark.parametrize("root", [[], "text", 42, True, None])
+def test_load_rejects_non_object_root_and_preserves_data(tmp_path, root):
     db_path = make_tmp_path(tmp_path)
-    tmp_name = str(db_path) + ".tmp"
+    db = PickleDB(str(db_path))
+    db.set("pending", 1)
+    db_path.write_text(json.dumps(root))
+
+    with pytest.raises(ValueError, match="JSON object"):
+        db.load()
+
+    assert db.get("pending") == 1
+
+
+def test_save_preserves_existing_sibling_file(tmp_path):
+    db_path = make_tmp_path(tmp_path)
+    sibling = tmp_path / "db.json.tmp"
+    sibling.write_bytes(b"existing data")
 
     db = PickleDB(str(db_path))
     db.set("a", 1)
     db.save()
 
-    # temp file should not be left behind
-    assert not os.path.exists(tmp_name)
+    assert sibling.is_file()
+    assert sibling.read_bytes() == b"existing data"
+    assert set(tmp_path.iterdir()) == {db_path, sibling}
 
     # file should be valid JSON (orjson output is still standard JSON)
     raw = db_path.read_bytes()
     data = json.loads(raw.decode("utf-8"))
     assert data == {"a": 1}
+
+
+def test_failed_replace_cleans_up_temp_file(tmp_path):
+    db_path = make_tmp_path(tmp_path)
+    db_path.mkdir()
+    db = PickleDB(str(db_path))
+
+    with pytest.raises(OSError):
+        db.save()
+
+    assert db_path.is_dir()
+    assert list(tmp_path.iterdir()) == [db_path]
 
 
 # ---------------------------------------------------------------------------

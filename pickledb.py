@@ -7,6 +7,7 @@ Licensed - BSD 3 Clause (see LICENSE)
 import asyncio
 import os
 import re
+import tempfile
 from typing import Any
 import uuid
 
@@ -48,6 +49,18 @@ def dualmethod(func):
     return wrapper
 
 
+def _write_atomic(location: str, data: bytes) -> None:
+    directory = os.path.dirname(location) or "."
+    temp = tempfile.NamedTemporaryFile(dir=directory, delete=False)
+    try:
+        with temp:
+            temp.write(data)
+        os.replace(temp.name, location)
+    except BaseException:
+        os.unlink(temp.name)
+        raise
+
+
 class PickleDB:
     """
     A unified async/sync key-value store using orjson + aiofiles.
@@ -82,6 +95,8 @@ class PickleDB:
         """
         Load JSON database from disk into memory.
 
+        Raises ValueError if a nonempty file does not contain a JSON object.
+
         Returns `self` to allow chaining:
             db = PickleDB("Example.json").load()
         """
@@ -89,6 +104,8 @@ class PickleDB:
             async with aiofiles.open(self.location, "rb") as f:
                 data = await f.read()
             new_db = orjson.loads(data)
+            if not isinstance(new_db, dict):
+                raise ValueError("Expected a JSON object at the database root")
         else:
             new_db = {}
 
@@ -101,14 +118,12 @@ class PickleDB:
         """
         Atomically save database to disk.
 
-        Writes to `<location>.tmp` and then os.replace() over the original file.
+        Writes a private temporary file beside the database, then replaces it
+        atomically. On POSIX the saved database has owner-only permissions.
         Returns True on success.
         """
-        temp = f"{self.location}.tmp"
         async with self._lock:
-            async with aiofiles.open(temp, "wb") as f:
-                await f.write(orjson.dumps(self.db))
-            await asyncio.to_thread(os.replace, temp, self.location)
+            await asyncio.to_thread(_write_atomic, self.location, orjson.dumps(self.db))
         return True
 
     @dualmethod
