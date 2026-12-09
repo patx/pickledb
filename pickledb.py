@@ -143,7 +143,11 @@ class PickleDB:
     async def remove(self, key) -> bool:
         """Remove a key-value pair. Returns True if it existed, False otherwise."""
         async with self._lock:
-            return self.db.pop(str(key), None) is not None
+            key = str(key)
+            if key not in self.db:
+                return False
+            del self.db[key]
+            return True
 
     @dualmethod
     async def all(self):

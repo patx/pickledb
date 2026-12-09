@@ -58,7 +58,7 @@ def test_sync_remove_and_all(tmp_path):
     db = PickleDB(str(db_path))
 
     db.set("a", 1)
-    db.set("b", 2)
+    db.set("b", None)
     db.set("c", 3)
 
     keys = db.all()
