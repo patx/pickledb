@@ -5,6 +5,7 @@
   --green: #285f43;
   --line: #d9dfd8;
   --code-bg: #f1f4ef;
+  --masthead-height: 5.5rem;
   --mono: "IBM Plex Mono", ui-monospace, Consolas, "Liberation Mono", monospace;
 }
 
@@ -22,10 +23,10 @@ body {
 a { color: var(--green); text-underline-offset: .18em; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
-[id] { scroll-margin-top: 1.25rem; }
+[id] { scroll-margin-top: calc(var(--masthead-height) + 1.25rem); }
 
 .skip { position: absolute; left: -9999px; }
-.skip:focus { top: 1rem; left: 1rem; background: white; padding: .5rem; }
+.skip:focus { top: 1rem; left: 1rem; z-index: 3; background: white; padding: .5rem; }
 
 .masthead, footer {
   display: flex;
@@ -34,7 +35,11 @@ a:hover { text-decoration-thickness: 2px; }
   gap: 1.5rem;
 }
 .masthead {
-  min-height: 5.5rem;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: white;
+  min-height: var(--masthead-height);
   border-bottom: 1px solid var(--line);
 }
 .masthead img { display: block; width: 10rem; height: auto; }
@@ -48,9 +53,9 @@ a:hover { text-decoration-thickness: 2px; }
 }
 nav {
   position: sticky;
-  top: 1.25rem;
+  top: calc(var(--masthead-height) + 1.25rem);
   align-self: start;
-  max-height: calc(100vh - 2.5rem);
+  max-height: calc(100vh - var(--masthead-height) - 2.5rem);
   overflow-y: auto;
   padding: .25rem;
   font-size: .93rem;
@@ -107,12 +112,12 @@ footer {
 }
 
 @media (max-width: 48rem) {
-  .masthead { min-height: 4.25rem; }
+  :root { --masthead-height: 4.25rem; }
   .masthead img { width: 8rem; }
   .project-links { gap: 1rem; }
   .layout { display: block; margin: 1rem 0 3rem; }
-  [id] { scroll-margin-top: 4rem; }
-  nav { top: 0; z-index: 1; overflow-x: auto; padding: .7rem .25rem; margin-bottom: 1.65rem; background: white; border-bottom: 1px solid var(--line); }
+  [id] { scroll-margin-top: calc(var(--masthead-height) + 4rem); }
+  nav { top: var(--masthead-height); z-index: 1; overflow-x: auto; padding: .7rem .25rem; margin-bottom: 1.65rem; background: white; border-bottom: 1px solid var(--line); }
   nav strong { display: none; }
   nav ul { display: flex; gap: 1rem; margin: 0; white-space: nowrap; }
   nav li { margin: 0; }
@@ -123,6 +128,7 @@ footer {
 }
 
 @media print {
+  .masthead { position: static; }
   body { max-width: none; }
   .layout { display: block; }
   nav, .project-links, .skip { display: none; }
