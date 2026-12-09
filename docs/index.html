@@ -1138,7 +1138,7 @@ asyncio.run(main())</code></pre>
             <ul class="api-usage">
               <li><strong>Sync:</strong> <code>db.remove("name")</code></li>
               <li><strong>Async:</strong> <code>await db.remove("name")</code></li>
-              <li>Returns <code>True</code> if the key existed and was removed, <code>False</code> otherwise.</li>
+              <li>Returns <code>True</code> when it removes a key, even if the stored value was <code>None</code>. Returns <code>False</code> if the key was missing.</li>
             </ul>
           </div>
 
