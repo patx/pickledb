@@ -186,6 +186,13 @@ def test_sync_context_manager_does_not_save_on_exception(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_plain_with_rejected_in_running_event_loop(tmp_path):
+    with pytest.raises(TypeError, match="async with"):
+        with PickleDB(str(make_tmp_path(tmp_path))):
+            pytest.fail("Plain with entered the block inside a running event loop")
+
+
+@pytest.mark.asyncio
 async def test_async_context_manager_saves_on_success(tmp_path):
     db_path = make_tmp_path(tmp_path)
 

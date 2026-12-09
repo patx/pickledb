@@ -1010,7 +1010,7 @@ asyncio.run(main())</code></pre>
 
     <section class="section fade-in">
       <h2>Context Managers</h2>
-      <p>Automatically load and save your database with context managers:</p>
+      <p>Use <code>with</code> in synchronous code and <code>async with</code> when an event loop is running. Plain <code>with</code> inside a running event loop raises <code>TypeError</code> before the block starts.</p>
 
       <div class="context-showcase">
         <div class="context-card">

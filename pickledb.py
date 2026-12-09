@@ -75,6 +75,8 @@ class PickleDB:
         self._lock = asyncio.Lock()
 
     def __enter__(self):
+        if in_async():
+            raise TypeError("Use 'async with PickleDB(...)' inside async code.")
         self.load()
         return self
 
