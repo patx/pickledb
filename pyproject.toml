@@ -4,7 +4,7 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "pickledb"
-version = "1.6"
+version = "1.6.1"
 description = "An in-memory key-value store using orjson."
 keywords = ["pickle", "database", "json", "redis", "asyncio", "sqlite"]
 readme = "README.md"
