@@ -8,6 +8,7 @@ import asyncio
 import os
 import re
 import tempfile
+from threading import Lock
 from typing import Any
 import uuid
 
@@ -196,6 +197,7 @@ if sqlite_enable:
             self.sqlite_path = sqlite_path
             self.table_name = table_name
 
+            self._conn_lock = Lock()
             self._conn = sqlite3.connect(self.sqlite_path, check_same_thread=False)
             self._conn.row_factory = sqlite3.Row
 
@@ -255,25 +257,13 @@ if sqlite_enable:
                 return _aset()
 
             payload = self._dumps(value)
-            if key is None:
-                new_key = str(uuid.uuid4())
-                self._conn.execute(
-                    f"INSERT INTO {self.table_name} (key, value) VALUES (?, ?)",
-                    (new_key, payload),
-                )
-                self._conn.commit()
-                return new_key
-
-            self._conn.execute(
-                f"""
-                INSERT INTO {self.table_name} (key, value)
-                VALUES (?, ?)
-                ON CONFLICT(key) DO UPDATE SET value=excluded.value
-                """,
-                (str(key), payload),
-            )
-            self._conn.commit()
-            return str(key)
+            stored_key = str(uuid.uuid4()) if key is None else str(key)
+            sql = f"INSERT INTO {self.table_name} (key, value) VALUES (?, ?)"
+            if key is not None:
+                sql += " ON CONFLICT(key) DO UPDATE SET value=excluded.value"
+            with self._conn_lock, self._conn:
+                self._conn.execute(sql, (stored_key, payload))
+            return stored_key
 
         def get(self, key: str, default: Any = MISSING) -> Any:
             """
@@ -306,11 +296,12 @@ if sqlite_enable:
 
                 return _aget()
 
-            cursor = self._conn.execute(
-                f"SELECT value FROM {self.table_name} WHERE key = ?",
-                (str(key),),
-            )
-            row = cursor.fetchone()
+            lookup_key = str(key)
+            with self._conn_lock:
+                row = self._conn.execute(
+                    f"SELECT value FROM {self.table_name} WHERE key = ?",
+                    (lookup_key,),
+                ).fetchone()
             if row is None:
                 if default is MISSING:
                     raise KeyError(key)
@@ -338,12 +329,12 @@ if sqlite_enable:
 
                 return _aremove()
 
-            cursor = self._conn.execute(
-                f"DELETE FROM {self.table_name} WHERE key = ?",
-                (str(key),),
-            )
-            self._conn.commit()
-            return cursor.rowcount > 0
+            lookup_key = str(key)
+            with self._conn_lock, self._conn:
+                return self._conn.execute(
+                    f"DELETE FROM {self.table_name} WHERE key = ?",
+                    (lookup_key,),
+                ).rowcount > 0
 
         def all(self) -> list[str]:
             """
@@ -365,10 +356,11 @@ if sqlite_enable:
 
                 return _aall()
 
-            cursor = self._conn.execute(
-                f"SELECT key FROM {self.table_name} ORDER BY key"
-            )
-            return [row["key"] for row in cursor.fetchall()]
+            with self._conn_lock:
+                rows = self._conn.execute(
+                    f"SELECT key FROM {self.table_name} ORDER BY key"
+                ).fetchall()
+            return [row["key"] for row in rows]
 
         def purge(self) -> bool:
             """
@@ -388,23 +380,24 @@ if sqlite_enable:
 
                 return _apurge()
 
-            self._conn.execute(f"DELETE FROM {self.table_name}")
-            self._conn.commit()
+            with self._conn_lock, self._conn:
+                self._conn.execute(f"DELETE FROM {self.table_name}")
             return True
+
+        def _close(self) -> None:
+            with self._conn_lock:
+                self._conn.close()
 
         def close(self) -> None:
             """
-            Close the underlying sync SQLite connection.
+            Close the underlying sync SQLite connection after any active
+            operation on it finishes.
 
             In async code, returns a coroutine you must `await`.
-            In sync code, closes immediately.
             """
             if in_async():
-                async def _aclose() -> None:
-                    self._conn.close()
-                return _aclose()
-
-            self._conn.close()
+                return asyncio.to_thread(self._close)
+            self._close()
 
 
 else:

@@ -99,7 +99,8 @@ asyncio.run(main())</code></pre>
           </tbody>
         </table>
       </div>
-      <p>SQLite can handle separate connections to the same file on one machine. Give each thread or process its own <code>PickleDBSQLite</code> instance. Per-operation database access costs more than a dictionary lookup, but the dataset can exceed available memory.</p>
+      <p>Starting in 1.6.2, threads can share a <code>PickleDBSQLite</code> instance. Each synchronous method holds the connection lock through its read or write transaction. Another thread can run between a <code>get()</code> and a subsequent <code>set()</code>. Open a separate instance in each process.</p>
+      <p>SQLite can store more data than fits in memory. Each operation accesses the database, which costs more than an in-memory dictionary lookup.</p>
       <p>For a service shared across machines or web workers, consider Redis, PostgreSQL, MongoDB, or <a href="https://github.com/patx/mongokv">mongoKV</a>. For queries that need indexes or joins, use a database interface that exposes them directly.</p>
       <h2 id="api">API reference</h2>
       <p>Choose <a href="#pickledb">PickleDB</a> for a JSON file or <a href="#pickledbsqlite">PickleDBSQLite</a> for a SQLite database. Call the methods directly in synchronous code and await them inside a running event loop. Use <code>db.get(key)</code> and <code>db.set(key, value)</code> for item access.</p>
@@ -196,7 +197,7 @@ asyncio.run(main())</code></pre>
         <dt>Async</dt><dd><code>await kv.purge()</code></dd>
       </dl>
       <h4 id="pickledbsqlite-close"><code>close() -&gt; None</code></h4>
-      <p>Close the underlying synchronous SQLite connection. In async code, returns a coroutine you should <code>await</code>.</p>
+      <p>Close the shared synchronous connection. If a thread is using it, <code>close()</code> waits for that operation to finish. In async code, use <code>await kv.close()</code>.</p>
       <dl class="usage">
         <dt>Sync</dt><dd><code>kv.close()</code></dd>
         <dt>Async</dt><dd><code>await kv.close()</code></dd>

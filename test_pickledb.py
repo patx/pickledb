@@ -1,7 +1,9 @@
 # test_pickledb.py
 import json
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 
@@ -397,6 +399,34 @@ def test_sqlite_sync_set_get_and_all(tmp_path):
     assert "explicit" in keys
 
     kv.close()
+
+
+def test_sqlite_threads_share_one_instance(tmp_path):
+    path = str(tmp_path / "threads.sqlite3")
+    kv = PickleDBSQLite(path)
+    workers = 4
+    start = Barrier(workers)
+
+    def write_batch(worker):
+        start.wait()
+        for i in range(20):
+            key = f"{worker}:{i}"
+            kv.set(key, i)
+            assert kv.get(key) == i
+
+    try:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(write_batch, range(workers)))
+    finally:
+        kv.close()
+
+    reopened = PickleDBSQLite(path)
+    try:
+        assert set(reopened.all()) == {
+            f"{worker}:{i}" for worker in range(workers) for i in range(20)
+        }
+    finally:
+        reopened.close()
 
 
 def test_sqlite_custom_table_name(tmp_path):
